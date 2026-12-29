@@ -74,4 +74,7 @@ class _HomePageState extends State<HomePage> {
     return Scaffold(
       appBar: AppBar(title: const Text('DS Vault')),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: addFile
+  onPressed: addFile,
+  icon: Icon(Icons.add),
+  label: Text('Add File'),
+),
