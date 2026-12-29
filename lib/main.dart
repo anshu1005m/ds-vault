@@ -77,4 +77,4 @@ class _HomePageState extends State<HomePage> {
   onPressed: addFile,
   icon: Icon(Icons.add),
   label: Text('Add File'),
-),
+);
