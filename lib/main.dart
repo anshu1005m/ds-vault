@@ -5,16 +5,22 @@ import 'package:path_provider/path_provider.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:path/path.dart' as p;
 
-void main() => runApp(const MyApp());
+void main() {
+  runApp(const MyApp());
+}
 
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'DS Vault',
-      theme: ThemeData.dark(useMaterial3: true),
+      theme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
+        useMaterial3: true,
+      ),
       home: const HomePage(),
     );
   }
@@ -22,13 +28,13 @@ class MyApp extends StatelessWidget {
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
+
   @override
   State<HomePage> createState() => _HomePageState();
 }
 
 class _HomePageState extends State<HomePage> {
   List<File> files = [];
-  String search = '';
 
   @override
   void initState() {
@@ -36,45 +42,69 @@ class _HomePageState extends State<HomePage> {
     loadFiles();
   }
 
-  Future<Directory> vaultDir() async {
+  Future<Directory> getVaultDir() async {
     final dir = await getApplicationDocumentsDirectory();
     final vault = Directory(p.join(dir.path, 'vault'));
-    if (!await vault.exists()) await vault.create(recursive: true);
+    if (!await vault.exists()) {
+      await vault.create(recursive: true);
+    }
     return vault;
   }
 
   Future<void> loadFiles() async {
-    final dir = await vaultDir();
-    final list = dir.listSync().whereType<File>().toList();
-    list.sort((a, b) => b.statSync().modified.compareTo(a.statSync().modified));
-    setState(() => files = list);
+    final vault = await getVaultDir();
+    final list = vault.listSync().whereType<File>().toList();
+    list.sort((a, b) => p.basename(a.path).compareTo(p.basename(b.path)));
+    setState(() {
+      files = list;
+    });
   }
 
   Future<void> addFile() async {
     final result = await FilePicker.platform.pickFiles();
     if (result == null || result.files.single.path == null) return;
+
     final picked = File(result.files.single.path!);
-    final dir = await vaultDir();
-    await picked.copy(p.join(dir.path, p.basename(picked.path)));
-    loadFiles();
+    final vault = await getVaultDir();
+    final newPath = p.join(vault.path, p.basename(picked.path));
+    await picked.copy(newPath);
+    await loadFiles();
   }
 
-  IconData iconFor(String name) {
-    name = name.toLowerCase();
-    if (name.endsWith('.pdf')) return Icons.picture_as_pdf;
-    if (name.endsWith('.csv') || name.endsWith('.xlsx')) return Icons.table_chart;
-    if (name.endsWith('.py') || name.endsWith('.ipynb')) return Icons.code;
-    if (name.endsWith('.png') || name.endsWith('.jpg')) return Icons.image;
-    return Icons.insert_drive_file;
+  Future<void> deleteFile(File file) async {
+    await file.delete();
+    await loadFiles();
   }
 
   @override
   Widget build(BuildContext context) {
-    final shown = files.where((f) => p.basename(f.path).toLowerCase().contains(search.toLowerCase())).toList();
     return Scaffold(
-      appBar: AppBar(title: const Text('DS Vault')),
+      appBar: AppBar(
+        title: const Text('DS Vault'),
+        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
+      ),
+      body: files.isEmpty
+          ? const Center(child: Text('No files yet. Tap Add File.'))
+          : ListView.builder(
+              itemCount: files.length,
+              itemBuilder: (context, index) {
+                final file = files[index];
+                return ListTile(
+                  leading: const Icon(Icons.insert_drive_file),
+                  title: Text(p.basename(file.path)),
+                  onTap: () => OpenFilex.open(file.path),
+                  trailing: IconButton(
+                    icon: const Icon(Icons.delete),
+                    onPressed: () => deleteFile(file),
+                  ),
+                );
+              },
+            ),
       floatingActionButton: FloatingActionButton.extended(
-  onPressed: addFile,
-  icon: Icon(Icons.add),
-  label: Text('Add File'),
-);
+        onPressed: addFile,
+        icon: const Icon(Icons.add),
+        label: const Text('Add File'),
+      ),
+    );
+  }
+}
